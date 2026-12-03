@@ -1,0 +1,597 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is installed and kept up to date by the Fast Matter switch integration: a change made here is replaced the next time
+# Home Assistant starts. To change the blueprint, copy this file to another name or folder and edit the copy.
+blueprint:
+  name: Matter dimmer, dial or scroll wheel
+  description: >-
+    Controls lights with any Matter switch that turns or has up and down buttons, through Fast Matter switch: an IKEA BILRESA
+    scroll wheel, a rotary dial, a dimmer with up and down buttons. Up to three groups, each with its own lights. A group is
+    three buttons, given by their number (the number in the Matter button's name, "Button (3)" is 3; 0 leaves one out): one
+    that turns up (a clockwise turn), one that turns down (counter-clockwise) and one that presses. A BILRESA scroll wheel has
+    three groups, chosen with its group button, which Home Assistant never sees: only the events of the active group arrive.
+    Its buttons 1 to 3 are group 1, 4 to 6 group 2, 7 to 9 group 3, which is what the numbers below start as.
+
+
+    A turn acts on every notch as the wheel reports it: each notch acts at once, and the notches the wheel counted in between
+    (it batches a fast turn) act when it reports the running total. A turn sends absolute values that the blueprint tracks
+    itself, because a light reports its new state a moment late and a step worked out from that state would start from an old
+    value. A helper remembers the turn's progress.
+  domain: automation
+  input:
+    remote:
+      name: Switch
+      description: The switch's Matter device (not one of its buttons).
+      selector:
+        device:
+          integration: matter
+    notch_counter:
+      name: Progress helper
+      description: >-
+        A text helper (input_text, maximum length at least 60) where the blueprint keeps the progress of the current turn:
+        the notches acted on and the value it last set. Use one helper for each switch and for nothing else.
+      selector:
+        entity:
+          domain: input_text
+    idle_seconds:
+      name: Seconds until a turn is forgotten
+      description: >-
+        A turn that has been still for this long is over: the next turn starts from the light as it reports itself. A shorter
+        time follows changes made elsewhere sooner; a longer time keeps a slow turn in one piece.
+      default: 2
+      selector:
+        number:
+          min: 1
+          max: 30
+          step: 1
+          unit_of_measurement: s
+    group_1:
+      name: Group 1
+      collapsed: false
+      input:
+        lights_1:
+          name: Lights
+          description: The lights this group controls. Leave empty to ignore the group.
+          default: []
+          selector:
+            entity:
+              domain: light
+              multiple: true
+        up_1:
+          name: Turn up button
+          description: The button number of a clockwise turn, or of an up button. 0 for none.
+          default: 1
+          selector:
+            number:
+              min: 0
+              max: 255
+              step: 1
+              mode: box
+        down_1:
+          name: Turn down button
+          description: The button number of a counter-clockwise turn, or of a down button. 0 for none.
+          default: 2
+          selector:
+            number:
+              min: 0
+              max: 255
+              step: 1
+              mode: box
+        press_button_1:
+          name: Press button
+          description: The button number of the press. 0 for none.
+          default: 3
+          selector:
+            number:
+              min: 0
+              max: 255
+              step: 1
+              mode: box
+        turn_1:
+          name: Turning
+          description: What a turn changes. Up raises the value, down lowers it.
+          default: brightness
+          selector:
+            select:
+              options:
+                - label: Brightness
+                  value: brightness
+                - label: Colour temperature
+                  value: color_temp
+                - label: Colour (hue)
+                  value: color
+                - label: Nothing
+                  value: none
+        step_1:
+          name: Step for each notch
+          description: Percent for brightness, kelvin for colour temperature, degrees of hue for colour.
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 360
+              step: 1
+              mode: box
+        press_1:
+          name: Press
+          description: >-
+            What a press does. A press acts at the first touch, so a double or long press also begins with it.
+            Toggle turns the lights off when any is on, otherwise on. The resets use the values below.
+          default: toggle
+          selector:
+            select:
+              options:
+                - label: Toggle
+                  value: toggle
+                - label: Reset colour temperature
+                  value: reset_kelvin
+                - label: Reset colour
+                  value: reset_color
+                - label: Nothing
+                  value: none
+        reset_kelvin_1:
+          name: Colour temperature to reset to
+          description: Also where a turn starts when the light is not in colour temperature mode.
+          default: 2700
+          selector:
+            number:
+              min: 1500
+              max: 9000
+              step: 1
+              unit_of_measurement: K
+        reset_color_1:
+          name: Colour to reset to
+          description: The default is turquoise.
+          default: [64, 224, 208]
+          selector:
+            color_rgb:
+        double_press_actions_1:
+          name: Double press actions
+          description: Run when the press button is pressed twice. Runs in addition to what a press does.
+          default: []
+          selector:
+            action:
+        long_press_actions_1:
+          name: Long press actions
+          description: Run when the press button is held. Runs in addition to what a press does.
+          default: []
+          selector:
+            action:
+    group_2:
+      name: Group 2
+      collapsed: true
+      input:
+        lights_2:
+          name: Lights
+          description: The lights this group controls. Leave empty to ignore the group.
+          default: []
+          selector:
+            entity:
+              domain: light
+              multiple: true
+        up_2:
+          name: Turn up button
+          description: The button number of a clockwise turn, or of an up button. 0 for none.
+          default: 4
+          selector:
+            number:
+              min: 0
+              max: 255
+              step: 1
+              mode: box
+        down_2:
+          name: Turn down button
+          description: The button number of a counter-clockwise turn, or of a down button. 0 for none.
+          default: 5
+          selector:
+            number:
+              min: 0
+              max: 255
+              step: 1
+              mode: box
+        press_button_2:
+          name: Press button
+          description: The button number of the press. 0 for none.
+          default: 6
+          selector:
+            number:
+              min: 0
+              max: 255
+              step: 1
+              mode: box
+        turn_2:
+          name: Turning
+          description: What a turn changes. Up raises the value, down lowers it.
+          default: color_temp
+          selector:
+            select:
+              options:
+                - label: Brightness
+                  value: brightness
+                - label: Colour temperature
+                  value: color_temp
+                - label: Colour (hue)
+                  value: color
+                - label: Nothing
+                  value: none
+        step_2:
+          name: Step for each notch
+          description: Percent for brightness, kelvin for colour temperature, degrees of hue for colour.
+          default: 100
+          selector:
+            number:
+              min: 1
+              max: 360
+              step: 1
+              mode: box
+        press_2:
+          name: Press
+          description: >-
+            What a press does. A press acts at the first touch, so a double or long press also begins with it.
+            Toggle turns the lights off when any is on, otherwise on. The resets use the values below.
+          default: reset_kelvin
+          selector:
+            select:
+              options:
+                - label: Toggle
+                  value: toggle
+                - label: Reset colour temperature
+                  value: reset_kelvin
+                - label: Reset colour
+                  value: reset_color
+                - label: Nothing
+                  value: none
+        reset_kelvin_2:
+          name: Colour temperature to reset to
+          description: Also where a turn starts when the light is not in colour temperature mode.
+          default: 2700
+          selector:
+            number:
+              min: 1500
+              max: 9000
+              step: 1
+              unit_of_measurement: K
+        reset_color_2:
+          name: Colour to reset to
+          description: The default is turquoise.
+          default: [64, 224, 208]
+          selector:
+            color_rgb:
+        double_press_actions_2:
+          name: Double press actions
+          description: Run when the press button is pressed twice. Runs in addition to what a press does.
+          default: []
+          selector:
+            action:
+        long_press_actions_2:
+          name: Long press actions
+          description: Run when the press button is held. Runs in addition to what a press does.
+          default: []
+          selector:
+            action:
+    group_3:
+      name: Group 3
+      collapsed: true
+      input:
+        lights_3:
+          name: Lights
+          description: The lights this group controls. Leave empty to ignore the group.
+          default: []
+          selector:
+            entity:
+              domain: light
+              multiple: true
+        up_3:
+          name: Turn up button
+          description: The button number of a clockwise turn, or of an up button. 0 for none.
+          default: 7
+          selector:
+            number:
+              min: 0
+              max: 255
+              step: 1
+              mode: box
+        down_3:
+          name: Turn down button
+          description: The button number of a counter-clockwise turn, or of a down button. 0 for none.
+          default: 8
+          selector:
+            number:
+              min: 0
+              max: 255
+              step: 1
+              mode: box
+        press_button_3:
+          name: Press button
+          description: The button number of the press. 0 for none.
+          default: 9
+          selector:
+            number:
+              min: 0
+              max: 255
+              step: 1
+              mode: box
+        turn_3:
+          name: Turning
+          description: What a turn changes. Up raises the value, down lowers it.
+          default: color
+          selector:
+            select:
+              options:
+                - label: Brightness
+                  value: brightness
+                - label: Colour temperature
+                  value: color_temp
+                - label: Colour (hue)
+                  value: color
+                - label: Nothing
+                  value: none
+        step_3:
+          name: Step for each notch
+          description: Percent for brightness, kelvin for colour temperature, degrees of hue for colour.
+          default: 15
+          selector:
+            number:
+              min: 1
+              max: 360
+              step: 1
+              mode: box
+        press_3:
+          name: Press
+          description: >-
+            What a press does. A press acts at the first touch, so a double or long press also begins with it.
+            Toggle turns the lights off when any is on, otherwise on. The resets use the values below.
+          default: reset_color
+          selector:
+            select:
+              options:
+                - label: Toggle
+                  value: toggle
+                - label: Reset colour temperature
+                  value: reset_kelvin
+                - label: Reset colour
+                  value: reset_color
+                - label: Nothing
+                  value: none
+        reset_kelvin_3:
+          name: Colour temperature to reset to
+          description: Also where a turn starts when the light is not in colour temperature mode.
+          default: 2700
+          selector:
+            number:
+              min: 1500
+              max: 9000
+              step: 1
+              unit_of_measurement: K
+        reset_color_3:
+          name: Colour to reset to
+          description: The default is turquoise.
+          default: [64, 224, 208]
+          selector:
+            color_rgb:
+        double_press_actions_3:
+          name: Double press actions
+          description: Run when the press button is pressed twice. Runs in addition to what a press does.
+          default: []
+          selector:
+            action:
+        long_press_actions_3:
+          name: Long press actions
+          description: Run when the press button is held. Runs in addition to what a press does.
+          default: []
+          selector:
+            action:
+
+mode: queued
+max: 50
+max_exceeded: silent
+
+variables:
+  notch_counter: !input notch_counter
+  idle_seconds: !input idle_seconds
+  lights_1: !input lights_1
+  up_1: !input up_1
+  down_1: !input down_1
+  press_button_1: !input press_button_1
+  turn_1: !input turn_1
+  step_1: !input step_1
+  press_1: !input press_1
+  reset_kelvin_1: !input reset_kelvin_1
+  reset_color_1: !input reset_color_1
+  lights_2: !input lights_2
+  up_2: !input up_2
+  down_2: !input down_2
+  press_button_2: !input press_button_2
+  turn_2: !input turn_2
+  step_2: !input step_2
+  press_2: !input press_2
+  reset_kelvin_2: !input reset_kelvin_2
+  reset_color_2: !input reset_color_2
+  lights_3: !input lights_3
+  up_3: !input up_3
+  down_3: !input down_3
+  press_button_3: !input press_button_3
+  turn_3: !input turn_3
+  step_3: !input step_3
+  press_3: !input press_3
+  reset_kelvin_3: !input reset_kelvin_3
+  reset_color_3: !input reset_color_3
+
+triggers:
+  - trigger: event
+    event_type: fast_matter_switch_event
+    event_data:
+      device_id: !input remote
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% set d = trigger.event.data %}
+      {% set buttons = [up_1, down_1, press_button_1, up_2, down_2, press_button_2, up_3, down_3, press_button_3] %}
+      {{ d.endpoint_id | int(0) > 0 and d.endpoint_id in buttons
+         and d.event_type in ['initial_press', 'multi_press_ongoing', 'multi_press_complete', 'long_press'] }}
+
+actions:
+  - variables:
+      endpoint: "{{ trigger.event.data.endpoint_id }}"
+      kind: "{{ trigger.event.data.event_type }}"
+      fast_type: "{{ trigger.event.data.fast_event_type | default('') }}"
+      presses: "{{ trigger.event.data.presses | default(0) | int(0) }}"
+      # The nine buttons in the order of the groups; a button's place gives its group and its role (up, down, press).
+      buttons: "{{ [up_1, down_1, press_button_1, up_2, down_2, press_button_2, up_3, down_3, press_button_3] }}"
+      place: "{{ buttons.index(endpoint) }}"
+      group: "{{ place // 3 }}"
+      role: "{{ place % 3 }}"
+      lights: "{{ [lights_1, lights_2, lights_3][group] }}"
+      turn: "{{ [turn_1, turn_2, turn_3][group] }}"
+      step: "{{ [step_1, step_2, step_3][group] | int(1) }}"
+      press: "{{ [press_1, press_2, press_3][group] }}"
+      reset_kelvin: "{{ [reset_kelvin_1, reset_kelvin_2, reset_kelvin_3][group] | int(2700) }}"
+      reset_color: "{{ [reset_color_1, reset_color_2, reset_color_3][group] }}"
+      any_on: "{{ lights | select('is_state', 'on') | list | length > 0 }}"
+      first: "{{ lights[0] if lights | length > 0 else none }}"
+      lowest: "{{ state_attr(first, 'min_color_temp_kelvin') | int(2000) }}"
+      highest: "{{ state_attr(first, 'max_color_temp_kelvin') | int(6500) }}"
+      # The progress of the turn in hand, kept in the helper as {"g": group, "n": notches acted on, "v": the value last set}. It
+      # counts only when it is this group's and changed within the idle time; otherwise a turn starts afresh, from the light.
+      progress: >-
+        {% set held = states[notch_counter] %}
+        {% set mine = held is not none and (now() - held.last_changed).total_seconds() < idle_seconds | float(2) %}
+        {% set saved = held.state | from_json(default={}) if mine else {} %}
+        {{ saved if saved is mapping and saved.get('g') == group else {} }}
+      acted: "{{ progress.get('n', 0) | int(0) }}"
+      # The wheel counts a turn in presses. Each notch has its own first touch (one notch at once); the running total can be ahead of
+      # the first touches, and the difference is acted on when the total arrives.
+      notches: >-
+        {% if role == 2 or kind == 'long_press' %}0
+        {% elif kind == 'initial_press' %}1
+        {% else %}{{ [presses - acted, 0] | max }}{% endif %}
+      acted_after: >-
+        {% if kind == 'initial_press' %}{{ acted + 1 }}
+        {% elif kind == 'multi_press_complete' %}0
+        {% else %}{{ [presses, acted] | max }}{% endif %}
+      delta: "{{ (1 if role == 0 else -1) * notches | int(0) * step }}"
+      # Where the turn is: what this turn set last, or else the light as it reports itself.
+      base: >-
+        {% if 'v' in progress %}{{ progress['v'] }}
+        {% elif turn == 'brightness' %}{{ ((state_attr(first, 'brightness') | float(0)) / 255 * 100) | round(1) }}
+        {% elif turn == 'color_temp' %}{{ state_attr(first, 'color_temp_kelvin') if state_attr(first, 'color_temp_kelvin') is number else reset_kelvin }}
+        {% else %}{{ (state_attr(first, 'hs_color') or [0, 0])[0] }}{% endif %}
+      value: >-
+        {% if turn == 'brightness' %}{{ [[base | float(0) + delta, 100] | min, 1] | max | round(1) }}
+        {% elif turn == 'color_temp' %}{{ [[base | float(reset_kelvin) + delta, lowest] | max, highest] | min | int }}
+        {% elif turn == 'color' %}{{ ((base | float(0) + delta) % 360) | round(1) }}
+        {% else %}0{% endif %}
+  - condition: template
+    value_template: "{{ lights | length > 0 }}"
+  - choose:
+      # A press: the first touch of a single press (a double or long press also begins with it).
+      - conditions:
+          - condition: template
+            value_template: "{{ role == 2 and kind == 'initial_press' and fast_type == 'press' }}"
+        sequence:
+          - choose:
+              - conditions: "{{ press == 'toggle' and any_on }}"
+                sequence:
+                  - action: light.turn_off
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ lights }}"
+              - conditions: "{{ press == 'toggle' }}"
+                sequence:
+                  - action: light.turn_on
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ lights }}"
+              - conditions: "{{ press == 'reset_kelvin' }}"
+                sequence:
+                  - action: input_text.set_value
+                    continue_on_error: true
+                    target:
+                      entity_id: !input notch_counter
+                    data:
+                      value: "{}"
+                  - action: light.turn_on
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ lights }}"
+                    data:
+                      color_temp_kelvin: "{{ reset_kelvin }}"
+              - conditions: "{{ press == 'reset_color' }}"
+                sequence:
+                  - action: input_text.set_value
+                    continue_on_error: true
+                    target:
+                      entity_id: !input notch_counter
+                    data:
+                      value: "{}"
+                  - action: light.turn_on
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ lights }}"
+                    data:
+                      rgb_color: "{{ reset_color }}"
+      # A double press.
+      - conditions:
+          - condition: template
+            value_template: "{{ role == 2 and kind == 'multi_press_complete' and fast_type == 'double_press' }}"
+        sequence:
+          - choose:
+              - conditions: "{{ group == 0 }}"
+                sequence: !input double_press_actions_1
+              - conditions: "{{ group == 1 }}"
+                sequence: !input double_press_actions_2
+              - conditions: "{{ group == 2 }}"
+                sequence: !input double_press_actions_3
+      # A long press.
+      - conditions:
+          - condition: template
+            value_template: "{{ role == 2 and kind == 'long_press' }}"
+        sequence:
+          - choose:
+              - conditions: "{{ group == 0 }}"
+                sequence: !input long_press_actions_1
+              - conditions: "{{ group == 1 }}"
+                sequence: !input long_press_actions_2
+              - conditions: "{{ group == 2 }}"
+                sequence: !input long_press_actions_3
+      # A turn: remember where it is, then set that value.
+      - conditions:
+          - condition: template
+            value_template: "{{ role != 2 and kind != 'long_press' and turn != 'none' and (notches | int(0) > 0 or kind == 'multi_press_complete') }}"
+        sequence:
+          - action: input_text.set_value
+            continue_on_error: true
+            target:
+              entity_id: !input notch_counter
+            data:
+              value: "{{ {'g': group, 'n': acted_after | int(0), 'v': value} | to_json }}"
+          - if:
+              - condition: template
+                value_template: "{{ notches | int(0) > 0 }}"
+            then:
+              - choose:
+                  # Turning up brightens a light that is off; turning down leaves it off. The other turns leave a light that is off alone.
+                  - conditions: "{{ turn == 'brightness' and (delta > 0 or any_on) }}"
+                    sequence:
+                      - action: light.turn_on
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ lights }}"
+                        data:
+                          brightness_pct: "{{ value }}"
+                  - conditions: "{{ turn == 'color_temp' and any_on }}"
+                    sequence:
+                      - action: light.turn_on
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ lights }}"
+                        data:
+                          color_temp_kelvin: "{{ value }}"
+                  - conditions: "{{ turn == 'color' and any_on }}"
+                    sequence:
+                      - action: light.turn_on
+                        continue_on_error: true
+                        target:
+                          entity_id: "{{ lights }}"
+                        data:
+                          hs_color: "{{ [value, 100] }}"

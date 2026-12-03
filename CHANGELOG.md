@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow [semant
 
 ## [Unreleased]
 
+## [0.7.0]
+
+- **Blueprint for Matter dimmers, dials and scroll wheels**, installed by the integration. Setting the integration up copies `matter_dimmer.yaml` into `/config/blueprints/automation/fast_matter_switch/` (a copy that differs is replaced, so updates reach it; removing the integration leaves it). Up to three groups of lights, each with its own turn up, turn down and press buttons (any button numbers, so a BILRESA scroll wheel's three groups or a dimmer with up and down buttons), what a turn changes (brightness, colour temperature or colour), what a press does (toggle or a reset) and actions for a double and a long press. Every notch of a turn acts as the wheel reports it, and a turn sends absolute values that the blueprint tracks (progress kept in a text helper), so a light that reports its state late cannot make a step go the wrong way. See the README.
+
 ## [0.6.0]
 
 - **Reachable sensors.** A battery-powered Matter device (a BILRESA remote, a door sensor) sleeps between presses, so Home Assistant keeps showing it as available after it has left the network. Every such device (a sleepy end device in the Thread mesh) is now pinged through the Matter server every ten minutes and gets a `binary_sensor.<area>_<device>_reachable`: on when it answered, off when it did not, unavailable (not off) while the Matter server cannot be asked; `last_reachable` says when it last answered. The sensor is linked to the Matter device, so it appears on the device's page. This is the code of the separate Matter reachability integration, which is gone: after updating, delete that integration, and Home Control's device-offline notification watches the sensors.

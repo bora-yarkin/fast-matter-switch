@@ -124,6 +124,13 @@ def _enable(enable_custom_integrations, socket_enabled):
     yield
 
 
+@pytest.fixture(autouse=True)
+def _own_config_folder(hass, tmp_path):
+    """Each test gets its own configuration folder: the stock one is shared by every test and lives in the installed test package."""
+    hass.config.config_dir = str(tmp_path)
+    yield
+
+
 @pytest.fixture
 async def matter_server() -> AsyncIterator[FakeMatterServer]:
     server = FakeMatterServer()
