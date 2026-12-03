@@ -5,23 +5,33 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request makes the run for the older one pointless; a run on main is never cancelled.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   hassfest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
   hacs:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
         with: {category: integration}
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with: {enable-cache: true, cache-dependency-glob: pyproject.toml}
       - run: uv sync --group dev --no-install-project --python 3.14
       - run: uv run ruff check . && uv run ruff format --check .
-      - run: uv run pytest -q
+      # pytest-xdist comes with pytest-homeassistant-custom-component: one worker for each core of the runner
+      - run: uv run pytest -q -n auto
