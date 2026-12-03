@@ -11,7 +11,7 @@ for the switch to be sure you are not pressing twice. Fast Matter switch listens
 directly and reports every touch the moment the switch sends it.
 
 It works with **any Matter switch or button** (any device with the Matter Generic Switch / Switch cluster): nothing
-in it is specific to one brand or model. It has no settings.
+in it is specific to one brand or model. It has no settings. It also installs a blueprint for Matter dimmers, dials and scroll wheels (see below).
 
 ## What you get
 
@@ -105,6 +105,50 @@ triggers:
 (The bus event's `entity_id` is the *Matter integration's own* event entity of the button, not the `_fast` one; look it
 up in the event's data in **Developer tools, Events** by listening to `fast_matter_switch_event` and pressing the
 button.)
+
+## Blueprint: Matter dimmer, dial or scroll wheel
+
+Fast Matter switch installs a blueprint, **Matter dimmer, dial or scroll wheel**, when it is set up: it appears under
+**Settings, Automations, Create automation, Use a blueprint**. The file is
+`/config/blueprints/automation/fast_matter_switch/matter_dimmer.yaml`; the integration copies it there each time it starts and
+replaces it when it differs, which is how an update reaches you. To change the blueprint, copy the file to another name and edit the
+copy. Removing the integration leaves the file where it is, so automations that use it keep working.
+
+It controls lights with any Matter switch that turns or has up and down buttons: an IKEA BILRESA scroll wheel, a rotary dial, a
+dimmer with up and down buttons. You give it the switch's Matter device, a text helper to keep the progress of a turn in, and up to
+three groups. A group has its own lights and three buttons, given by their number (the number in the Matter button's name,
+`Button (3)` is 3; 0 leaves one out): one that turns up (a clockwise turn, or an up button), one that turns down and one that presses.
+For each group you choose what a turn changes (brightness, colour temperature or colour) and the step of a notch, what a press does
+(toggle, reset the colour temperature, reset the colour) and, if you want, actions for a double press and a long press.
+
+A **BILRESA scroll wheel** shows nine buttons in Home Assistant: three groups of three, chosen with the wheel's group button, which
+Home Assistant never sees (only the events of the active group arrive). Buttons 1 to 3 are group 1, 4 to 6 group 2, 7 to 9 group 3, and
+the first button of a group is a clockwise turn, the second a counter-clockwise turn and the third a press: those are the numbers the
+groups start with. The three groups of the wheel are therefore three groups in the blueprint, each with its own lights and behaviour.
+A dimmer with only an up and a down button uses one group and leaves the press button at 0; holding a button does not repeat.
+
+How a turn arrives, as measured on a real wheel: every notch reports its own first touch (`initial_press`) at once. The wheel also
+counts the notches itself and batches a fast turn, so its running total (`multi_press_ongoing`, and `multi_press_complete` about a
+quarter of a second after the last notch) can be ahead of the first touches seen. The blueprint acts on every first touch as it
+arrives and, when a total arrives, acts on the difference.
+
+A light reports its new state a moment after a command, so a step worked out from its state ("up 5 %") can start from an old value
+in a fast turn and land below the previous step, like a broken volume knob. The blueprint therefore tracks the value of a turn
+itself and sends absolute values (a brightness percentage, a colour temperature, a hue). The progress of the turn (the notches acted
+on and the value last set) is kept in a text helper, the blueprint's **Progress helper**: create an `input_text` helper (Settings,
+Devices & services, Helpers) of at least 60 characters and use one for each switch. The progress is trusted for the blueprint's **idle
+seconds** (2 by default) after it last changed; after that a turn starts again from the light as it reports itself, so a lost report or
+a change made elsewhere cannot leave the wheel out of step. A reset press clears it. Without a helper the blueprint still acts, but a
+fast turn is counted from the light's own state and can be off.
+
+Things to know:
+
+- A press acts at the first touch, so a double or a long press also toggles once before its own actions run.
+- Turning up switches a light that is off on; turning down, and turning the colour temperature or colour, leave a light that is off alone.
+- Every light of a group is set to the same value; a turn starts from the group's first light.
+- A turn is queued, never dropped, up to 50 events; more than that in one burst is dropped silently.
+- The `_fast` event entity cannot do this: it reports only `press` for a turn, and `double_press` for exactly two notches. The
+  blueprint listens to the bus event instead.
 
 ## The bus event
 

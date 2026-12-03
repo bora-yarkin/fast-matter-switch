@@ -23,6 +23,9 @@ The event data:
 Each Matter button also gets an event entity (event.py) that reports ``press``, ``double_press`` and ``long_press``
 with that rule already applied, for automations built in the editor.
 
+The integration also installs its blueprint for Matter dimmers, dials and scroll wheels (blueprint.py) into the configuration's
+blueprints folder when it is set up.
+
 A battery-powered Matter device (the IKEA BILRESA remote, a door sensor...) sleeps between presses, so Home Assistant hears
 nothing from it for hours and keeps showing it as available even when it has left the network. The integration pings every
 such device every few minutes through the same connection address and gives each a "Reachable" binary sensor (binary_sensor.py):
@@ -45,6 +48,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
+from .blueprint import async_install_blueprints
 from .const import (
     DOUBLE_PRESS,
     DOUBLE_TOUCH_MS,
@@ -182,6 +186,7 @@ class MatterEventRelay:
 async def async_setup_entry(hass: HomeAssistant, entry: FastMatterSwitchConfigEntry) -> bool:
     if matter_url(hass) is None:
         raise ConfigEntryNotReady("The Matter integration is not set up yet")
+    await async_install_blueprints(hass)
     coordinator = ReachabilityCoordinator(hass, entry)
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
